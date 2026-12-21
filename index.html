@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<title>Campus Gembloux</title>
+<meta name="claude:search" content="Application d'orientation non officielle pour le campus de Gembloux Agro-Bio Tech. On cherche une salle, un labo, un département ou un service, on le voit sur un plan interactif et on trace un itinéraire indicatif depuis une entrée, un bâtiment ou, hors de Claude, sa position GPS, avec distance et durée. Plan vert, bâtiments ardoise, tracé rouge. Autres noms : plan du campus, carte, GPS du campus.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Campus Gx"><meta name="theme-color" content="#143d2b"><link rel="apple-touch-icon" href="icon.png"><link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#14201b);--ink:light-dark(#14251d,#eef4ec);--mute:light-dark(#4d6156,#a9bcb0);--line:light-dark(#d5ddd3,#33463c);--park:light-dark(#cfe0b4,#24402f);--walk:light-dark(#f3f5e6,#3a5545);--road:light-dark(#fff,#57695f);--bat:light-dark(#53636b,#8fa3a6);--batl:light-dark(#36444b,#c0cfd0);--red:light-dark(#d2321e,#ff7a63);--onred:light-dark(#fff,#2a0a04);--deep:light-dark(#143d2b,#dcebc9);--ondeep:light-dark(#fff,#10261b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Overpass,"Segoe UI",system-ui,sans-serif;display:grid;grid-template-rows:minmax(0,43%) minmax(0,1fr);overflow:hidden}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+@media(min-width:900px){body{grid-template:minmax(0,1fr)/400px minmax(0,1fr)}#carte{order:2}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+#carte{position:relative;background:var(--park);overflow:hidden}
+#svg{width:100%;height:100%;display:block;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+#zoom{position:absolute;right:12px;bottom:12px;display:grid;gap:8px}
+#zoom button{width:44px;height:44px;border:0;border-radius:10px;background:var(--bg);font-weight:800;font-size:20px;box-shadow:0 1px 4px #0004;display:grid;place-items:center}
+.b{fill:var(--bat);stroke:var(--batl);stroke-width:2}.w{fill:var(--walk)}.l{fill:none;stroke:var(--walk);stroke-width:12;stroke-linecap:round;stroke-linejoin:round}
+.r{fill:none;stroke:var(--road);stroke-width:30;stroke-linejoin:round}.gz{fill:var(--park)}.pk{fill:light-dark(#b3bcab,#4b5a52)}
+.rail{fill:none;stroke:var(--mute);stroke-width:4}.rail2{fill:none;stroke:var(--mute);stroke-width:14;stroke-dasharray:3 13}
+.t{fill:var(--deep);font-size:21px;font-weight:600}
+.m{cursor:pointer}.m rect{fill:var(--deep)}.m text{fill:var(--ondeep);font-weight:800;text-anchor:middle;font-size:13px}
+.m.e rect{fill:var(--bg);stroke:var(--deep);stroke-width:2}.m.e text{fill:var(--deep)}
+.m.p rect{fill:light-dark(#1f6f9f,#8fcdf0)}.m.p text{fill:light-dark(#fff,#0b2735)}
+.m.on rect{fill:var(--red);stroke:var(--red)}.m.on text{fill:var(--onred)}
+.go{fill:none;stroke:var(--red);stroke-width:5;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.ac{fill:#1a73e8;opacity:.16}.pt{fill:#1a73e8;stroke:#fff;stroke-width:3}#gps[aria-pressed=true]{background:#1a73e8;color:#fff}#msg{position:absolute;left:12px;top:12px;max-width:calc(100% - 24px);background:var(--bg);border-radius:10px;padding:8px 12px;font-weight:600;font-size:14px;box-shadow:0 1px 4px #0004}.gm{display:inline-flex;align-items:center;text-decoration:none;color:var(--ink)}.dur{font-size:18px;font-weight:600;margin:14px 0 0}
+.go.q{stroke-dasharray:1 10}.halo{fill:none;stroke:var(--bg);stroke-width:10;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+</style>
+<section id="carte" aria-label="Plan du campus">
+<svg id="svg" role="group" aria-label="Plan schématique du campus"></svg>
+<div id="msg" role="status" hidden></div><div id="zoom"><button id="gps" aria-label="Me localiser" aria-pressed="false" hidden><svg width="22" height="22" viewBox="0 0 22 22" fill="currentColor"><path d="M20 2 2 9.500l7.500 3L12.500 20z"/></svg></button><button id="zin" aria-label="Zoomer">+</button><button id="zout" aria-label="Dézoomer">−</button><button id="zall" aria-label="Voir tout le campus"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M2 7V2h5M13 2h5v5M18 13v5h-5M7 18H2v-5"/></svg></button></div>
+</section>
+<style>
+#pan{overflow-y:auto;overscroll-behavior:contain}
+.pad{padding:0 16px}
+h1{font-size:24px;line-height:1.1;margin:16px 0 10px;font-weight:800}
+#tete{position:sticky;top:0;background:var(--bg);z-index:2;border-bottom:1px solid var(--line);padding:0 16px 10px}
+#q,select,.f input{width:100%;height:46px;border:2px solid var(--line);border-radius:10px;background:var(--bg);padding:0 12px;font-size:16px}
+#modes{display:flex;gap:8px;overflow-x:auto;margin:10px -16px 0;padding:3px 16px;scrollbar-width:none}
+#modes button{flex:none;height:44px;padding:0 14px;border-radius:22px;border:2px solid var(--line);background:none;font-weight:600}
+#modes button[aria-pressed=true]{background:var(--deep);border-color:var(--deep);color:var(--ondeep)}
+#liste{list-style:none;margin:0;padding:0}
+#liste button{width:100%;display:grid;grid-template-columns:58px minmax(0,1fr);gap:12px;align-items:center;text-align:start;border:0;border-bottom:1px solid var(--line);background:none;padding:11px 16px;min-height:60px}
+#liste button:hover{background:light-dark(#f1f5ea,#1d2e25)}
+.c{background:var(--deep);color:var(--ondeep);font-weight:800;border-radius:8px;text-align:center;padding:5px 0 3px;font-size:15px}.c.n{background:none;color:var(--mute);border:2px dashed var(--line)}
+b{font-weight:600}small{display:block;color:var(--mute);font-size:14px}
+.vide{padding:20px 16px;margin:0}
+#fiche h2{font-size:26px;line-height:1.1;margin:4px 0;font-weight:800}
+#fiche .pad{padding-block:10px 20px}
+.lien{border:0;background:none;padding:0;min-height:44px;font-weight:600;color:var(--red)}
+.ou{font-size:18px;margin:0 0 12px}
+label{font-weight:600;display:block;margin:12px 0 4px}
+ol{margin:14px 0;padding:0;list-style:none;border-inline-start:4px solid var(--red)}
+ol li{padding:5px 0 5px 14px}
+.note{color:var(--mute);font-size:14px;margin:10px 0}
+.act{display:flex;flex-wrap:wrap;gap:8px}
+.bt{min-height:44px;border-radius:10px;border:2px solid var(--deep);background:none;padding:0 14px;font-weight:600}.bt.k{background:var(--deep);color:var(--ondeep)}
+details{border-top:1px solid var(--line);padding:0 16px}summary{min-height:48px;display:flex;align-items:center;font-weight:600;cursor:pointer}
+details p{margin:0 0 12px}a{color:var(--red)}
+[hidden]{display:none!important}
+</style>
+<main id="pan">
+<div id="vue">
+<div id="tete"><h1>Où vas-tu sur le campus ?</h1>
+<input id="q" type="search" placeholder="Salle, labo, code G80, service…" aria-label="Rechercher un lieu" autocomplete="off">
+<div id="modes" role="group" aria-label="Mode"></div></div>
+<ul id="liste"></ul>
+<details id="aj"><summary>Ajouter une salle qui manque</summary>
+<form id="form" class="f"><label for="an">Nom de la salle</label><input id="an" required maxlength="60"><label for="ab">Bâtiment</label><select id="ab"></select><label for="ae">Étage ou repère (facultatif)</label><input id="ae" maxlength="60"><p class="note">Enregistrée seulement sur cet appareil.</p><button class="bt k">Ajouter</button></form><br></details>
+<details><summary>Infos et sources</summary>
+<p>Accueil du campus : 081 62 21 11, de 8 h 15 à 12 h et de 13 h 10 à 17 h. Passage des Déportés 2, 5030 Gembloux.</p>
+<p>Application non officielle. Salles, services et tracé des bâtiments : <a href="https://www.gembloux.uliege.be/upload/docs/application/pdf/2026-03/plan-campus-en.pdf">plan du campus 2025-2026</a>. Départements : <a href="https://www.gembloux.uliege.be/upload/docs/application/pdf/2018-09/plan.axes_labos.uliege.pdf">liste des axes et labos de 2018</a>, donc à vérifier.</p>
+<p>Calage GPS et passages complétés avec les données © <a href="https://www.openstreetmap.org/copyright">contributeurs OpenStreetMap</a>. Ta position reste sur ton téléphone. Le plan est schématique et les portes exactes n'y figurent pas. En voiture, une vignette est obligatoire sur les parkings du campus.</p></details>
+</div>
+<div id="fiche" hidden></div>
+</main>
+<script>
+{
+const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+// Conversion des deux encarts du plan vers un repère commun
+const c=(x,y)=>[x*.8775+667,y*.8775+737], e=(x,y)=>[(x-780)*.78+25,(y-128)*.78+935];
+// Repères : bâtiments (G), entrées (E), parkings
+const P={
+G1:[513,417],G2:[604,512],G3:[700,530],G8:[113,355],G9:[348,333],G18:[840,310],G20:e(1281,345),G21:e(1071,313),G29:[962,465],G47:c(471,103),G48:c(297,217),G52:e(1088,517),G80:[1196,230],G120:[562,740],G123:[655,772],G124:[715,842],G125:[724,686],G126:[668,614],G140:[1145,594],
+AG:[541,638],BRA:c(235,565),K:[1208,388],BOTA:c(560,350),TT:[1190,700],
+E1:e(882,708),E2:c(440,508),E3:c(260,473),E4:c(230,320),E5:[462,667],E6:[955,594],E7:[878,570],E8:[1076,360],E9:[1007,323],E10:[1126,260],
+P1:[981,272],P2:[886,661]};
+const NOM={G1:'Bâtiment principal, décanat et bibliothèque',G2:'Génie rural',G3:'Topographie',G8:'Chimie',G9:'Vie étudiante, géologie, zoologie',G18:'Économie rurale',G20:'Site est',G21:'Site est',G29:'Restaurant et résidence',G47:'Phytopathologie',G48:'Biologie végétale',G52:'Géopédologie, site est',G80:'Stat-info et physique',G120:'Communication',G123:'Espace Mohimont',G124:'Clos Sigebert',G125:'Espace Senghor',G126:'Langues et informatique',G140:'TERRA'};
+const HORS={AG:'Association générale des étudiants',BRA:'Brasserie universitaire',K:'UCOOPIA',BOTA:'Jardin botanique',TT:'Jardin TERRA-Terre'};
+// [mode, nom, lieu, étage/repère, mots-clés, liste 2018 ?]
+const S='salle',L='labo',D='dep',V='serv',E='ent';
+const D0=[
+[S,'Espace Senghor (ES)','G125','','auditoire'],[S,'Espace Mohimont (MOHI)','G123','','auditoire'],[S,'Clos Sigebert (CS)','G124','','auditoire'],
+[S,'Salle Archi','G29','Sous-sol','architecture paysage'],[S,'Salles Pascal','G126','1er étage','ordinateur pc'],
+[S,'Salle Stat Info (Stat-1)','G80','Sous-sol','statistique informatique'],[S,'SIMa','G80','',''],[S,'Salle PC 80.2.7','G80','2e étage','ordinateur'],[S,'Salles 80.2.6, 80.2.8 et 80.2.9','G80','2e étage',''],
+[S,'Biologie végétale (BV)','G48','','auditoire'],[S,'Physiologie végétale (PhV)','G48','',''],[S,'Géopédologie (GP)','G52','','sol'],[S,'Zootechnie 1 (ZT1)','G1','','animal'],[S,'Zootechnie 2 (ZT2)','G1','','animal'],
+[S,'Génie rural (GR)','G2','',''],[S,'Topographie 1 (Topo1)','G3','1er étage',''],[S,'Topographie 2 (Topo2)','G2','',''],
+[S,'Chimie analytique (CA)','G8','',''],[S,'Chimie générale (CG)','G8','1er étage',''],[S,'Chimie organique (CO)','G8','2e étage',''],
+[S,'Entomologie','G9','','insecte'],[S,'Géologie (G)','G9','',''],[S,'Zoologie (ZL)','G9','1er étage',''],[S,'Sylviculture (Sylv.)','G9','1er étage','foret'],[S,'Économie rurale (ER)','G18','',''],
+[S,"Salles d'étude de la bibliothèque (E1)",'G1','1er étage','bloque travail'],
+[L,'Laboratoires de chimie (CHIM)','G8','',''],[L,'Laboratoires de physique (Ph)','G80','1er étage',''],[L,'Laboratoires de botanique','G48','','plante'],[L,'Laboratoire de langues (LL)','G126','','anglais'],[L,'Laboratoire Gurgikian (GK)','G126','Côté cour',''],[L,'Smart Gastronomy Lab','BRA','','cuisine food'],
+[L,'Microbial Processes and Interactions (MiPI)','G140','','microbiologie',1],[L,'Microbiologie et génomique','G140','','',1],[L,'Biologie moléculaire','G140','','',1],[L,'Science des aliments et formulation','G140','','technologie alimentaire',1],[L,'Biomasse et technologies vertes','G8','1er étage','',1],[L,'Qualité et sécurité des produits agroalimentaires','G8','','qspa',1],[L,'Phytopharmacie','G8','Sous-sol (niveau -1)','pesticide',1],[L,'Ecotron','G140','','',1],
+[D,'Biodiversité et paysage','G52','','',1],[D,'Échanges eau, sol, plantes','G3','','',1],[D,'BIODYNE, dynamique des biosystèmes','G2','Aussi en G80','',1],[D,'Gestion des ressources forestières','G9','1er étage','foret',1],[D,'Phytotechnie tempérée','G20','Aussi en G48','culture',1],[D,'Biologie végétale','G48','','',1],[D,'Génétique et amélioration végétales','G52','','',1],[D,'Productions animales et nutrition','G1','Aussi en G21','zootechnie',1],[D,'Génétique, génomique et modélisation numérique','G1','','',1],[D,'Phytopathologie intégrée et urbaine','G47','','',1],[D,'Entomologie fonctionnelle et évolutive','G9','1er étage','insecte',1],[D,'Économie et développement rural','G18','','',1],[D,'Statistique et informatique appliquées','G80','','',1],[D,'Chimie analytique','G8','','',1],[D,'Chimie générale et organique','G8','1er et 2e étages','',1],[D,'Microbial technologies','G140','','microbiologie',1],[D,'SMARTECH, aliments et produits biosourcés','G140','','food',1],[D,'TERRA, centre de recherche','G140','',''],
+[D,'Biophysique moléculaire aux interfaces',null,'G28 en 2018, absent du plan actuel','',1],[D,'Forest is Life',null,'G25 en 2018, absent du plan actuel','foret',1],[D,'Agroécologie tropicale et horticulture',null,'En face du G115 en 2018, absent du plan actuel','',1],
+[V,'Affaires étudiantes','G9','Entrée 5','inscription'],[V,'Bureau pédagogique','G9','',''],[V,'Service logements','G9','','kot'],[V,'Service social des étudiants','G9','',''],[V,'Décanat','G1','','doyen'],[V,'Bibliothèque (E0)','G1','Rez-de-chaussée','livre'],[V,'PACODEL','G1','1er étage','cooperation'],[V,'Service informatique (SIG)','G126','1er étage','wifi'],[V,'Communication et info études','G120','','visite'],[V,'Restaurant universitaire','G29','','manger cantine'],[V,'Résidence universitaire','G29','','home kot'],[V,'Association générale des étudiants (AG)','AG','','cercle'],[V,'Office des cours','AG',"2e étage de l'AG",'syllabus'],[V,'UCOOPIA (ONG)','K','','eclosio'],[V,'Brasserie universitaire','BRA','','gembloux beer biere'],[V,'Jardin botanique','BOTA','','plante'],[V,'Jardin TERRA-Terre','TT','','potager maraichage'],[V,'Amphithéâtre en plein air et jardin de pluie','K','','exterieur'],
+...[["Avenue Maréchal Juin, site est"],["Avenue Maréchal Juin, jardin botanique"],["Avenue Maréchal Juin, brasserie"],["Avenue Maréchal Juin, G48"],["Grand'Rue, cour d'honneur"],["Avenue de la Faculté, TERRA"],["Avenue de la Faculté, grand parking"],["Avenue de la Faculté, TERRA nord"],["Avenue de la Faculté, G18"],["Avenue de la Faculté, G80"]].map((x,i)=>[E,'Entrée '+(i+1),'E'+(i+1),x[0],'']),
+[E,'Parking nord','P1',"Près de l'entrée 9, vignette obligatoire",'voiture'],[E,'Grand parking','P2',"Près de l'entrée 7, vignette obligatoire",'voiture']
+].map((a,i)=>({id:'l'+i,m:a[0],n:a[1],at:a[2],d:a[3],k:a[4],old:a[5]}));
+const MODES=[['tout','Tout'],[S,'Salles'],[L,'Labos'],[D,'Départements'],[V,'Services'],[E,'Entrées'],['fav','Favoris']];
+// Réseau piéton tracé sur le plan : nœuds puis segments [suite de nœuds, nom, incertain]
+const N={...P,
+g1:[250,632],X:[728,956],gr:[600,848],a10:[1084,262],a9:[1053,323],a8:[1034,360],a29:[980,465],a7:[926,570],a6:[914,594],
+m4:[842,1053],m3:[913,1123],m2:[1018,1225],mE:[1281,1382],
+c0:[459,608],cw:[399,520],ce:[520,520],cn:[402,412],cN:[459,404],ck:[518,412],
+n1:[845,558],n2:[740,552],n3:[632,532],n4:[600,455],n5:[572,410],n6:[590,340],n7:[520,308],n8:[378,308],n9:[372,228],w1:[250,228],w2:[110,262],
+pm:[800,640],p7:[860,600],g18:[945,372],t1:[995,525],t2:[1118,588],k1:[1165,372],
+b1:c(240,360),b2:c(375,235),b3:c(330,290),b4:c(410,380),b5:c(440,365),b6:c(500,295),
+e1:e(860,625),e2:e(880,330),e3:e(1100,472),e4:e(1155,515),e5:e(940,600),e6:e(925,626),e7:e(1230,460),v0:[416,574],v1:[350,515],v2:[350,360],v3:[348,308],v4:[285,297],pa:[529,445],pb:[596,436]};
+const AV="avenue de la Faculté d'Agronomie",MJ='avenue Maréchal Juin',CO="cour d'honneur",Q=1;
+const W=[['g1 E5',"Grand'Rue"],['E5 gr X',"Grand'Rue"],['a10 a9 a8 a29 a7 a6 X',AV],['X m4 m3 m2 mE',MJ],['mE E1',MJ+', au-delà de la voie ferrée'],
+['E10 a10',AV],['E9 a9',AV],['E8 a8',AV],['E7 a7',AV],['E6 a6',AV],['E4 m4',MJ],['E3 m3',MJ],['E2 m2',MJ],
+['E5 c0 cw cn cN ck ce c0',CO],['cN G1','',Q],['c0 v0 v1 v2 v3 n8','cour des Noyers'],['v3 v4','cour des Noyers'],['v2 G9','',Q],['v4 G8','',Q],['ck pa',CO],['ce pa pb n4',"passage entre le décanat et le génie rural"],['c0 AG','',Q],
+['E7 n1 n2 n3 n4 n5 n6 n7 n8','allée entre le parking et le parc'],['n8 n9 w1 w2','allée nord, côté parc'],['w2 G8','',Q],['n6 G1','',Q],['n4 G2','',Q],['n2 G3','',Q],
+['E7 p7 pm','grand parking'],['p7 P2','grand parking'],['pm G126','',Q],['pm G125','',Q],['gr G120','',Q],['gr G123','',Q],['gr G124','',Q],
+['E9 g18','passage de l\'entrée 9'],['g18 G18','',Q],['E9 P1','parking nord'],['a29 G29','',Q],['E10 G80','',Q],['E6 t1 t2','allée de TERRA'],['t2 G140','',Q],['t2 TT','',Q],['E8 k1','passage de l\'entrée 8'],['k1 K','',Q],
+['E4 G48','',Q],['E4 b1 b3 b2','allée du jardin botanique'],['b2 G47','',Q],['b3 b4 E2','allée du jardin botanique'],['b4 b5 b6','allée du jardin botanique'],['b6 BOTA','',Q],['E3 BRA','',Q],
+['E1 e1 e2 e3 e4 e7','allées du site est'],['e1 e6 e5','allées du site est'],['e5 G52','',Q],['e3 G52','',Q],['e3 G21','',Q],['e7 G20','',Q]];
+// Calage du plan sur le terrain (repères OpenStreetMap, écart de 1 à 10 m) : plan -> mètres -> lat/lon
+const EST=p=>p[0]<574&&p[1]>905,T0=[.264491704,.341585859,-497.2372,-87.4755],T1=(()=>{const a=.330225039,b=.405338044,c=-251.71641,d=452.34999;return[a,b,c,d]})();
+const metres=p=>{const[a,b,c,d]=EST(p)?T1:T0;return[a*p[0]+b*p[1]+c,b*p[0]-a*p[1]+d]},geo=p=>{const[x,y]=metres(p);return[50.5625+y/111250,4.6985+x/70730]};
+const inv=([a,b,c,d],x,y)=>{x-=c;y-=d;const k=a*a+b*b;return[(a*x+b*y)/k,(b*x-a*y)/k]};
+const plan=(la,lo)=>{const x=(lo-4.6985)*70730,y=(la-50.5625)*111250,i=inv(T1,x,y);return i[0]>60&&i[0]<560&&i[1]>920&&i[1]<1405?i:inv(T0,x,y)};
+const dist=(p,q)=>{const a=metres(p),b=metres(q);return Math.hypot(a[0]-b[0],a[1]-b[1])};
+const A={};for(const[s,n,q]of W){const v=s.split(' ');v.slice(1).forEach((b,i)=>{const a=v[i],w=dist(N[a],N[b])*(q?1.6:1);(A[a]??=[]).push([b,w,n,q]);(A[b]??=[]).push([a,w,n,q])})}
+const plusPres=p=>{let m=null;for(const[s,n,q]of W){if(q)continue;const v=s.split(' ');v.slice(1).forEach((b,i)=>{const a=v[i];if(a=='mE'||b=='mE'&&a=='E1')return;const[x,y]=N[a],[X2,Y2]=N[b],dx=X2-x,dy=Y2-y,t=Math.max(0,Math.min(1,((p[0]-x)*dx+(p[1]-y)*dy)/(dx*dx+dy*dy||1))),z=[x+t*dx,y+t*dy],d=dist(p,z);if(EST(p)===EST(z)&&(!m||d<m.d))m={d,z,a,b,n}})}return m};
+let moi=null;
+function chemin(a,b){if(a!='MOI')return court(a,b);if(!moi)return null;const m=plusPres(moi.p);if(!m)return null;N.MOI=moi.p;N.ici=m.z;let best=null;
+ for(const k of[m.a,m.b]){const r=court(k,b);if(r){const d=m.d+dist(m.z,N[k])+r.d;if(!best||d<best.d)best={d,s:[{a:'MOI',b:'ici',n:'',q:1},{a:'ici',b:k,n:m.n},...r.s]}}}return best}
+const longueur=ch=>ch.s.reduce((t,s)=>t+dist(N[s.a],N[s.b]),0);
+function court(a,b){const d={[a]:0},pr={},left=new Set(Object.keys(A));
+ while(left.size){let u=null;for(const k of left)if(k in d&&(u===null||d[k]<d[u]))u=k;if(u===null||u===b)break;left.delete(u);
+  for(const[v,w,n,q]of A[u])if(d[u]+w<(d[v]??1/0)){d[v]=d[u]+w;pr[v]=[u,n,q]}}
+ if(!(b in d))return null;const s=[];for(let k=b;k!==a;k=pr[k][0])s.unshift({a:pr[k][0],b:k,n:pr[k][1],q:pr[k][2]});return{d:d[b],s}}
+const entree=t=>Object.keys(P).filter(k=>/^E\d/.test(k)).map(k=>[k,chemin(k,t)]).filter(x=>x[1]).sort((x,y)=>x[1].d-y[1].d)[0]?.[0];
+const nomLieu=k=>k=='MOI'?'Ma position':/^E\d/.test(k)?'Entrée '+k.slice(1):/^P\d/.test(k)?(k=='P1'?'Parking nord':'Grand parking'):NOM[k]?k+', '+NOM[k]:HORS[k];
+const code=k=>!k?'?':/^G\d/.test(k)?k:/^E\d/.test(k)?'E'+k.slice(1):/^P\d/.test(k)?'P':'•';
+
+// État
+const lire=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},ecrire=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
+let fav=lire('gx-fav',[]),mine=lire('gx-salles',[]),st={mode:'tout',q:'',sel:null,from:lire('gx-from','E5')};
+const tous=()=>[...mine.map(x=>({...x,m:S,k:'',moi:1})),...D0];
+const norm=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+
+// Dessin
+const pts=a=>a.map(p=>p.join()).join(' '),pl=(k,...a)=>`<polygon class="${k}" points="${pts(a)}"/>`,li=(k,...a)=>`<polyline class="${k}" points="${pts(a)}"/>`;
+const C=a=>a.map(p=>c(...p)),I=a=>a.map(p=>e(...p));
+$('svg').innerHTML=
+pl('w',[50,250],[165,214],[367,226],[367,295],[375,325],[565,325],[565,440],[625,445],[625,520],[740,560],[845,546],[905,582],[835,720],[700,665],[640,877],[510,777],[490,660],[430,605],[335,618],[305,520],[270,495],[265,366],[50,366])+
+pl('w',[800,235],[1035,328],[880,438],[718,362])+pl('w',[1120,190],[1288,262],[1245,350],[1085,300])+pl('w',[1085,360],[1220,440],[1105,673],[970,603])+
+li('l',[165,216],[430,222],[650,232],[800,234],[565,122],[200,212])+li('l',[573,70],[565,122],[490,145],[435,220])+li('l',[420,162],[395,218])+li('l',[498,232],[455,280],[380,300])+li('l',[570,425],[610,390],[690,376],[880,395])+li('l',[653,232],[600,300],[570,330])+li('l',[880,438],[845,552])+
+li('l',...C([[135,290],[165,262]]))+li('l',...C([[240,360],[375,235]]))+li('l',...C([[440,365],[500,295]]))+li('l',...C([[240,515],[270,485]]))+pl('w',...C([[315,290],[340,275],[415,380],[520,450],[475,495],[405,480],[410,385]]))+
+li('r',[115,592],[250,628],[330,658],[470,752],[640,877],[728,956],...C([[200,362],[280,442],[400,556],[470,612],[600,700],[720,740]]))+li('r',[1175,85],[728,956],[632,1145])+
+(()=>{const r=C([[785,30],[770,130],[735,230],[670,350],[560,480],[430,600],[250,735]]);return li('rail2',...r)+li('rail',...r)})()+
+// bâtiments
+pl('b',[19,291],[62,291],[62,307],[135,307],[135,258],[255,258],[255,240],[287,240],[287,258],[367,258],[367,293],[266,293],[266,366],[62,366],[62,364],[19,364])+pl('gz',[160,292],[220,292],[220,352],[160,352])+
+pl('b',[378,327],[394,327],[394,346],[525,346],[525,327],[560,327],[560,405],[553,405],[553,460],[575,460],[583,450],[593,462],[583,475],[583,512],[616,545],[684,545],[684,588],[703,588],[703,777],[668,857],[665,852],[690,777],[513,777],[489,750],[489,658],[420,658],[420,618],[430,610],[383,565],[365,565],[365,380],[378,380])+
+pl('w',[388,382],[442,382],[442,388],[477,388],[477,382],[525,382],[525,392],[531,392],[531,555],[475,610],[475,634],[442,634],[442,610],[388,555])+pl('w',[549,607],[655,607],[655,741],[522,741],[522,630])+
+li('l',[440,596],[416,574],[350,515])+li('l',[520,455],[529,445],[596,436])+`<circle class="gz" cx="459" cy="450" r="27"/>`+pl('gz',[408,455],[430,455],[459,485],[488,455],[510,455],[510,560],[474,595],[444,595],[408,560])+pl('gz',[288,308],[337,308],[337,354],[288,354])+pl('gz',[288,372],[337,372],[337,505],[288,505])+
+pl('pk',[703,573],[845,561],[905,582],[835,722],[703,665])+pl('pk',[932,194],[995,226],[962,298],[897,264])+
+pl('b',[551,41],[588,28],[597,61],[560,72])+pl('b',[755,238],[790,255],[752,328],[720,310])+pl('b',[822,260],[892,292],[882,318],[812,284])+pl('b',[900,294],[974,328],[962,357],[890,322])+pl('b',[885,328],[915,340],[892,396],[860,382])+pl('b',[745,333],[882,400],[870,426],[735,358])+pl('b',[963,384],[995,400],[980,430],[949,412])+pl('b',[900,404],[945,425],[940,455],[905,528],[844,500],[855,480],[884,488],[912,440],[892,430])+
+pl('b',[1152,215],[1228,250],[1212,286],[1135,245])+pl('b',[1092,309],[1245,325],[1242,349],[1089,332])+pl('b',[1082,393],[1108,404],[1084,463],[1057,448])+pl('b',[1138,414],[1176,432],[1158,470],[1120,452])+pl('b',[1022,472],[1135,526],[1125,552],[1010,494])+pl('b',[980,545],[1100,602],[1088,628],[970,572])+pl('b',[1145,517],[1166,526],[1112,637],[1091,628])+
+[[[200,122],[243,140],[235,162],[280,183],[268,215],[218,197],[208,230],[256,280],[245,297],[205,282],[185,298],[165,280],[172,258],[135,245],[125,208],[170,196]],[[340,108],[362,127],[345,148],[322,128]],[[370,82],[391,100],[374,120],[350,100]],[[428,104],[470,128],[408,195],[373,162]],[[490,105],[511,125],[480,164],[458,148]],[[438,187],[462,207],[408,270],[384,248]],[[540,232],[575,264],[541,303],[505,270]],[[597,296],[619,316],[600,336],[580,316]],[[550,349],[574,372],[551,396],[528,372]],[[485,328],[523,360],[505,382],[539,412],[517,437],[453,380],[458,360]],[[186,507],[300,573],[278,618],[163,550]]].map(a=>pl('b',...C(a))).join('')+
+// encart site est
+`<rect x="14" y="905" width="560" height="512" rx="14" fill="var(--park)" stroke="var(--deep)" stroke-width="3" stroke-dasharray="10 8"/>`+
+li('l',...I([[950,132],[885,230],[880,330],[860,625],[855,735]]))+li('l',...I([[860,625],[990,630]]))+li('l',...I([[925,625],[940,590]]))+li('l',...I([[880,330],[1100,472],[1155,515],[1240,580]]))+li('l',...I([[1155,515],[1190,505],[1230,460],[1280,380],[1290,330],[1280,300],[1145,225],[1015,132]]))+pl('w',...I([[872,372],[1050,480],[1000,545],[885,500],[865,505]]))+li('r',...I([[1450,455],[1030,735]]))+
+(()=>{const r=I([[862,135],[830,430],[785,735]]);return li('rail2',...r)+li('rail',...r)})()+
+[[[960,208],[1072,275],[1045,320],[932,250]],[[982,330],[1035,362],[1050,340],[1088,362],[1044,427],[956,372]],[[1160,293],[1255,365],[1187,461],[1128,415],[1146,390],[1109,362]],[[984,497],[1012,515],[982,570],[1000,582],[1060,535],[1076,555],[1040,595],[1025,600],[1003,631],[911,560],[935,530],[958,545]]].map(a=>pl('b',...I(a))).join('')+
+`<g class="t"><text x="20" y="893">Site est, au-delà des voies</text><text transform="translate(215 600) rotate(16)">Grand'Rue</text><text transform="translate(775 845) rotate(-63)">Avenue de la Faculté</text><text transform="translate(905 1090) rotate(43)">Avenue Maréchal Juin</text><text x="610" y="90">Parc</text></g><g id="rt"></g><g id="moi"></g><g id="mk"></g>`;
+
+// Vue (panoramique, zoom)
+const R=$('svg');let v={x:0,y:0,k:.3},anim;
+const box=()=>R.getBoundingClientRect();
+function pose(){const b=box();R.setAttribute('viewBox',[v.x,v.y,b.width/v.k,b.height/v.k].join(' '));marques();point()}
+function cadre(p,vite){const b=box();if(!b.width)return;const x=p.map(q=>q[0]),y=p.map(q=>q[1]),x0=Math.min(...x),x1=Math.max(...x),y0=Math.min(...y),y1=Math.max(...y);
+ const k=Math.min(1.3,(b.width-(b.width<600?44:90))/Math.max(1,x1-x0),(b.height-80)/Math.max(1,y1-y0)),t={k,x:(x0+x1)/2-b.width/k/2,y:(y0+y1)/2-b.height/k/2};
+ cancelAnimationFrame(anim);if(vite||matchMedia('(prefers-reduced-motion:reduce)').matches){v=t;return pose()}
+ const s={...v},t0=performance.now();(function f(n){const u=Math.min(1,Math.max(0,(n-t0)/350)),z=1-(1-u)**3;for(const i in v)v[i]=s[i]+(t[i]-s[i])*z;pose();if(u<1)anim=requestAnimationFrame(f)})(t0)}
+function zoom(f,cx,cy){cancelAnimationFrame(anim);const b=box();cx??=b.width/2;cy??=b.height/2;const k=Math.min(2.5,Math.max(.15,v.k*f));v.x+=cx/v.k-cx/k;v.y+=cy/v.k-cy/k;v.k=k;pose()}
+const accueil=()=>cadre(box().width<600?[[100,200],[1240,870]]:[[10,20],[1350,1410]],1),campus=()=>cadre([[10,20],[1350,1410]]);
+let etat='';
+function marques(){const g=v.k>.42,sel=courant()?.at,r=sel?[sel,st.from]:[],cle=[g,sel,st.from,st.mode].join();
+ if(cle!==etat){etat=cle;$('mk').innerHTML=Object.keys(P).filter(k=>/^G/.test(k)||r.includes(k)||((g||st.mode==E)&&/^[EP]\d/.test(k))).sort((a,b)=>r.includes(a)-r.includes(b)).map(k=>{
+  const G=/^G/.test(k),t=G?(g?k:k.slice(1)):/^P\d/.test(k)?'P':/^E\d/.test(k)?k.slice(1):'•',w=t.length*8.2+10;
+  return`<g class="m ${/^E/.test(k)?'e':/^P/.test(k)?'p':''} ${r.includes(k)?'on':''}" data-k="${k}" tabindex="0" role="button" aria-label="${esc(nomLieu(k))}"><rect x="${-w/2}" y="-11" width="${w}" height="22" rx="${G?11:4}"/><text y="4.8">${t}</text></g>`}).join('')}
+ for(const m of $('mk').children){const p=P[m.dataset.k];m.setAttribute('transform',`translate(${p}) scale(${1/v.k})`)}}
+const doigts=new Map;let bouge=0;
+R.onpointerdown=x=>{cancelAnimationFrame(anim);if(!doigts.size)bouge=0;doigts.set(x.pointerId,[x.clientX,x.clientY])};
+R.onpointermove=x=>{const o=doigts.get(x.pointerId);if(!o)return;const b=box(),n=[x.clientX,x.clientY];
+ const autre=[...doigts].find(d=>d[0]!==x.pointerId)?.[1];bouge+=Math.hypot(n[0]-o[0],n[1]-o[1]);if(bouge>6&&(colle=false,$('gps').setAttribute('aria-pressed',false),1)&&!R.hasPointerCapture(x.pointerId))try{R.setPointerCapture(x.pointerId)}catch{}
+ const m=autre?.5:1;v.x-=(n[0]-o[0])*m/v.k;v.y-=(n[1]-o[1])*m/v.k;doigts.set(x.pointerId,n);
+ if(autre)zoom(Math.hypot(n[0]-autre[0],n[1]-autre[1])/Math.max(1,Math.hypot(o[0]-autre[0],o[1]-autre[1])),(n[0]+autre[0])/2-b.left,(n[1]+autre[1])/2-b.top);else pose()};
+for(const t of['pointerup','pointercancel','pointerleave'])R.addEventListener(t,x=>doigts.delete(x.pointerId));
+R.addEventListener('wheel',x=>{x.preventDefault();const b=box();zoom(Math.exp(-x.deltaY*.0015),x.clientX-b.left,x.clientY-b.top)},{passive:false});
+R.addEventListener('click',x=>{const m=x.target.closest('.m');if(m&&bouge<8)ouvrir('at:'+m.dataset.k)});
+R.addEventListener('keydown',x=>{const m=x.target.closest('.m');if(m&&(x.key=='Enter'||x.key==' ')){x.preventDefault();ouvrir('at:'+m.dataset.k)}});
+$('zin').onclick=()=>zoom(1.5);$('zout').onclick=()=>zoom(1/1.5);$('zall').onclick=campus;
+
+// GPS : seulement hors d'une page intégrée et en https
+const GPS=window.top===window&&(isSecureContext||window.__natif)&&'geolocation'in navigator;let veille=null,colle=false,ref=null;
+$('gps').hidden=!GPS;
+const dire=t=>{$('msg').textContent=t;$('msg').hidden=!t};
+function point(){const o=$('moi');if(!moi){o.innerHTML='';return}const a=metres(moi.p),u=1/Math.hypot(...(EST(moi.p)?T1:T0).slice(0,2)),r=Math.min(moi.acc,150)*u;
+ o.innerHTML=`<circle class="ac" cx="${moi.p[0]}" cy="${moi.p[1]}" r="${r}"/><g transform="translate(${moi.p}) scale(${1/v.k})"><circle class="pt" r="9"/></g>`}
+function centrer(){const b=box(),k=Math.max(v.k,.7);v={k,x:moi.p[0]-b.width/k/2,y:moi.p[1]-b.height/k/2};pose()}
+function suivre(recentre){if(!GPS)return;colle=!!recentre;$('gps').setAttribute('aria-pressed',colle);if(moi&&colle&&!loin())centrer();if(veille!==null)return;dire('Recherche de ta position…');
+ veille=navigator.geolocation.watchPosition(o=>{const premier=!moi;moi={p:plan(o.coords.latitude,o.coords.longitude),acc:o.coords.accuracy};
+  if(loin())dire('Tu es hors du campus');else dire(moi.acc>40?`Signal faible, précision ${Math.round(moi.acc)} m`:'');
+  point();if(!loin()&&colle)centrer();
+  if(st.sel&&st.from=='MOI'&&(premier||!ref||dist(ref,moi.p)>5)&&document.activeElement?.id!='from'){ref=moi.p;const y=$('pan').scrollTop;fiche(premier?undefined:'gps');$('pan').scrollTop=y}
+ },e=>{const t={1:'Localisation refusée. Autorise-la dans les réglages du navigateur.',2:'Position introuvable pour le moment.',3:'Le GPS met du temps à répondre…'}[e.code];dire(t);if(e.code==1){navigator.geolocation.clearWatch(veille);veille=null;colle=false;$('gps').setAttribute('aria-pressed',false);if(st.from=='MOI'){st.from='E5';if(st.sel)fiche()}}},{enableHighAccuracy:true,maximumAge:2000,timeout:20000})}
+$('gps').onclick=()=>{if(moi&&loin())return dire('Tu es hors du campus');suivre(1);if(st.from!='MOI'){st.from='MOI';if(st.sel)fiche('gps')}};
+
+// Liste
+const ligne=x=>`<li><button data-id="${esc(x.id)}"><span class="c ${x.at?'':'n'}">${code(x.at)}</span><span><b>${esc(x.n)}</b><small>${esc([x.m==E?'':HORS[x.at]&&HORS[x.at]!==x.n?HORS[x.at]:'',x.d,x.moi?'ajoutée par toi':''].filter(Boolean).join(' · ')||(x.n.startsWith(NOM[x.at])?'':NOM[x.at]??''))}</small></span></button></li>`;
+function liste(){const t=norm(st.q).split(/\s+/).filter(Boolean),l=tous().filter(x=>{
+  if(st.mode=='fav'?!fav.includes(x.id):st.mode!='tout'&&x.m!=st.mode)return false;const h=norm([x.n,x.at??'',x.d,x.k,NOM[x.at]??''].join(' '));return t.every(w=>h.includes(w))});
+ $('modes').innerHTML=MODES.map(([k,n])=>`<button data-m="${k}" aria-pressed="${k==st.mode}">${n}</button>`).join('');
+ $('liste').innerHTML=l.length?l.map(ligne).join(''):`<li class="vide">${st.mode=='fav'&&!st.q?'Ouvre un lieu puis touche « Ajouter aux favoris » pour le retrouver ici.':'Aucun lieu trouvé. Essaie un autre mode, ou ajoute la salle ci-dessous.'}</li>`}
+$('q').oninput=x=>{st.q=x.target.value;liste()};
+$('modes').onclick=x=>{const b=x.target.closest('button');if(b){st.mode=b.dataset.m;const s=$('modes').scrollLeft;liste();$('modes').scrollLeft=s;marques()}};
+$('liste').onclick=x=>{const b=x.target.closest('button');if(b)ouvrir(b.dataset.id)};
+
+// Fiche et itinéraire
+function courant(){if(!st.sel)return null;if(st.sel.startsWith('at:')){const k=st.sel.slice(3);return P[k]?{id:st.sel,n:nomLieu(k).replace(/^G\d+, /,''),at:k,d:'',bat:1}:null}return tous().find(x=>x.id==st.sel)}
+let pos=0;
+function ouvrir(id){if(!st.sel)pos=$('pan').scrollTop;st.sel=id;fiche();$('pan').scrollTop=0}
+function fermer(){st.sel=null;$('fiche').hidden=true;$('vue').hidden=false;$('rt').innerHTML='';liste();accueil();$('pan').scrollTop=pos}
+function fiche(vite){const x=courant();if(!x)return fermer();$('vue').hidden=true;const f=$('fiche');f.hidden=false;
+ const G=/^G/.test(x.at??''),ou=x.at?[G?'Bâtiment '+x.at:HORS[x.at]!==x.n?HORS[x.at]??'':'',x.d].filter(Boolean).join(', '):x.d;let h='';
+ if(x.at){const best=/^E\d/.test(x.at)?null:entree(x.at),ch=chemin(st.from,x.at);
+  const et=[];if(ch)for(const s of ch.s){if(s.n&&et.at(-1)!==s.n)et.push(s.n);const tr=/^[G]/.test(s.b)&&s.b!==x.at?'traverser le '+s.b+' (passage à vérifier)':/^E\d/.test(s.b)&&s.b!==x.at?'entrée '+s.b.slice(1):'';if(tr)et.push(tr)}
+  const maj=s=>s[0].toUpperCase()+s.slice(1);
+  h=(best?`<p class="note">Entrée la plus proche sur le plan : <b>entrée ${best.slice(1)}</b></p>`:'')+`<label for="from">Je pars de</label><select id="from">${options(st.from)}</select>`+
+  (st.from=='MOI'&&!moi?'<p>Recherche de ta position…</p>':st.from==x.at||moi&&st.from=='MOI'&&dist(moi.p,P[x.at])<15?'<p><b>Tu y es.</b></p>':st.from=='MOI'&&loin()?`<p>Tu es à environ ${km(dist(moi.p,P[x.at]))} du bâtiment. Rejoins d'abord le campus avec Google Maps, le guidage prendra le relais.</p>`:`<p class="dur">${duree(ch)}</p><ol><li>${esc(nomLieu(st.from))}</li>${et.map(s=>`<li>${esc(maj(s))}</li>`).join('')}<li><b>${esc(G?x.at+(x.d?', '+x.d.toLowerCase():''):nomLieu(x.at))}</b></li></ol><p class="note">Tracé indicatif. En pointillé, l'accès exact est à vérifier sur place.</p>`)+`<p><a class="bt gm" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&travelmode=walking&destination=${geo(P[x.at]).map(z=>z.toFixed(5)).join('%2C')}">Guidage en direct avec Google Maps</a></p>`;
+  trace(st.from=='MOI'&&loin()?null:ch)}else{$('rt').innerHTML='';h="<p>Ce bâtiment ne figure pas sur le plan officiel actuel. Demande à l'accueil : 081 62 21 11.</p>"}
+ const ici=x.bat?tous().filter(y=>y.at==x.at&&y.m!=E):[];
+ f.innerHTML=`<div class="pad"><button class="lien" id="ret">← Retour à la liste</button><h2>${esc(x.n)}</h2><p class="ou">${esc(ou)}</p>${x.old?'<p class="note">Localisation issue de la liste de 2018, à vérifier.</p>':''}${h}<div class="act">${x.bat?'':`<button class="bt" id="bf">${fav.includes(x.id)?'Retirer des favoris':'Ajouter aux favoris'}</button>`}${x.moi?'<button class="bt" id="bs">Supprimer cette salle</button>':''}</div></div>${ici.length?`<ul id="ici">${ici.map(ligne).join('')}</ul>`:''}`;
+ const u=$('ici');if(u){u.style.cssText='list-style:none;margin:0;padding:0';u.onclick=y=>{const b=y.target.closest('button');if(b)ouvrir(b.dataset.id)};u.id='liste2'}
+ $('ret').onclick=fermer;if($('from'))$('from').onchange=y=>{st.from=y.target.value;if(st.from=='MOI')suivre(1);else ecrire('gx-from',st.from);fiche()};
+ if($('bf'))$('bf').onclick=()=>{fav=fav.includes(x.id)?fav.filter(i=>i!=x.id):[...fav,x.id];ecrire('gx-fav',fav);$('bf').textContent=fav.includes(x.id)?'Retirer des favoris':'Ajouter aux favoris'};
+ if($('bs'))$('bs').onclick=()=>{mine=mine.filter(i=>i.id!=x.id);fav=fav.filter(i=>i!=x.id);ecrire('gx-salles',mine);ecrire('gx-fav',fav);fermer()};
+ marques();if(x.at){const ch=chemin(st.from,x.at),p=[P[x.at],...(ch?.s??[]).flatMap(s=>[N[s.a],N[s.b]])];if(st.from=='MOI'&&loin())cadre([P[x.at],[P[x.at][0]+200,P[x.at][1]+200],[P[x.at][0]-200,P[x.at][1]-200]],vite);else if(vite!=='gps')cadre(p.filter(Boolean),vite)}}
+const km=m=>m<950?Math.max(10,Math.round(m/10)*10)+' m':(m/1000).toFixed(1).replace('.',',')+' km';
+const duree=ch=>{if(!ch)return'';const m=longueur(ch);return`${km(m)}, environ ${Math.max(1,Math.round(m/75))} min à pied`};
+const loin=()=>moi&&(plusPres(moi.p)?.d??1e9)>250;
+function trace(ch){$('rt').innerHTML=ch?ch.s.map(s=>li('halo',N[s.a],N[s.b])).join('')+ch.s.map(s=>li('go'+(s.q||s.a=='mE'||s.b=='mE'&&s.a=='E1'?' q':''),N[s.a],N[s.b])).join(''):''}
+const options=s=>(GPS||s=='MOI'?`<option value="MOI" ${s=='MOI'?'selected':''}>Ma position (GPS)</option>`:'')+[['Entrées',/^E\d/],['Parkings',/^P\d/],['Bâtiments',/^G/]].map(([n,r])=>`<optgroup label="${n}">${Object.keys(P).filter(k=>r.test(k)).map(k=>`<option value="${k}" ${k==s?'selected':''}>${esc(nomLieu(k))}</option>`).join('')}</optgroup>`).join('');
+$('ab').innerHTML=Object.keys(NOM).map(k=>`<option value="${k}">${esc(nomLieu(k))}</option>`).join('');
+$('form').onsubmit=x=>{x.preventDefault();const n=$('an').value.trim();if(!n)return;const s={id:'m'+Date.now(),n,at:$('ab').value,d:$('ae').value.trim()};mine=[s,...mine];ecrire('gx-salles',mine);x.target.reset();$('aj').open=false;ouvrir(s.id)};
+let pret=0;const ro=new ResizeObserver(()=>{if(!pret)return;st.sel?fiche(1):accueil()});ro.observe($('carte'));
+const start=d=>{if(d?.st)st={...st,...d.st};if(!P[st.from]&&!(st.from=='MOI'&&GPS))st.from='E5';if(st.from=='MOI')suivre(1);$('q').value=st.q;for(const i of['an','ab','ae'])if(d?.[i])$(i).value=d[i];liste();pret=1;if(st.sel)fiche(1);else accueil()};
+const hot=window.claude?.hot;hot?.snapshot?.(()=>({st,an:$('an').value,ab:$('ab').value,ae:$('ae').value}));hot?.ready?hot.ready(start):start(hot?.data);
+addEventListener('claude:export',x=>x.detail.setRows?.('#liste',tous().map(y=>({Lieu:y.n,Bâtiment:y.at??'',Repère:y.d}))));
+}
+</script><script>if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})</script></body></html>
